@@ -1,0 +1,401 @@
+---
+title: "project"
+author: "Ilker Egilmez"
+date: "2024-12-27"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+ 
+1.1 Preparation of the data 
+
+```{r }
+data <-  read.table("descriptor_pocket.mat")
+pocket_data <- na.omit(data)
+```
+1.2 Computation of new variables 
+ 
+In this dataset, the composition of pockets is described using the frequency of 20 
+amino acids. However, it would be interesting to work with the 9 amino acid classes: 
+ 
+• aromatic residues: F, Y, H, W 
+ 
+• polar residues: C, D, E, H, K, N, Q, R, S, T, W, Y 
+ 
+• aliphatic residues: I, L, V 
+ 
+• charged residues: D, E, R, K, H 
+ 
+• negative residues: D, E 
+ 
+• positive residues: H, K, R 
+ 
+• hydrophobic residues: C, G, A, T, V, L, I, M, F, W, Y, H, K 
+ 
+• small residues C, V, T, G, A, S, D, N, P 
+ 
+• tiny residues: A, C, G, S
+
+```{r }
+
+aromatic <- c("F", "Y", "H", "W")
+polar <- c("C", "D", "E", "H", "K", "N", "Q", "R", "S", "T", "W", "Y")
+aliphatic <- c("I", "L", "V")
+charged <- c("D", "E", "R", "K", "H")
+negative <- c("D", "E")
+positive <- c("H", "K", "R")
+hydrophobic <- c("C", "G", "A", "T", "V", "L", "I", "M", "F", "W", "Y", "H", "K")
+small <- c("C", "V", "T", "G", "A", "S", "D", "N", "P")
+tiny <- c("A", "C", "G", "S")
+
+
+
+```
+
+- Based on the class definition and the amino acid frequencies, compute the 
+frequency of each class in the pocket dataset. 
+
+
+```{r }
+sum_classes <- function(df, class_amino_acids) {
+  rowSums(df[, class_amino_acids, drop = FALSE])
+}
+
+
+pocket_data$aromatic <- sum_classes(pocket_data, aromatic)
+pocket_data$polar <- sum_classes(pocket_data, polar)
+pocket_data$aliphatic <- sum_classes(pocket_data, aliphatic)
+pocket_data$charged <- sum_classes(pocket_data, charged)
+pocket_data$negative <- sum_classes(pocket_data, negative)
+pocket_data$positive <- sum_classes(pocket_data, positive)
+pocket_data$hydrophobic <- sum_classes(pocket_data, hydrophobic)
+pocket_data$small <- sum_classes(pocket_data, small)
+pocket_data$tiny <- sum_classes(pocket_data, tiny)
+
+
+print(pocket_data)
+```
+Add these new variables to the dataset and remove the amino acid frequency 
+descriptors and create the “alldesc” data.frame. How many descriptors does your 
+dataset “alldesc” contain? 
+```{r }
+
+amino_acid_columns <- c("A", "C", "D", "E", "F", "G", "H", "I", "K", "L", "M", 
+                        "N", "P", "Q", "R", "S", "T", "V", "W", "Y")
+pocket_data <- pocket_data[, !(names(pocket_data) %in% amino_acid_columns)]
+
+alldesc <- pocket_data
+length(alldesc)
+```
+Which type of variables (quantitative, qualitative) does the “alldesc” dataset 
+contain?
+
+```{r }
+str(alldesc)
+```
+Compute the mean and the standard deviation values of “alldesc” descriptors  
+
+```{r }
+colMeans(alldesc)
+
+
+apply(alldesc, 2, sd)
+```
+Plot the distribution of all alldesc descriptors using the function boxplot().   
+ What do you observe? 
+
+
+```{r }
+boxplot(alldesc, col = "red")
+```
+Are there some uninformative descriptors to cancel, such as constant (with nul or very 
+weak)? if yes, cancel them from your dataset “All-desc”? 
+
+```{r }
+All_desc1 <- alldesc[, apply(alldesc, 2, sd) > 0.1] 
+
+boxplot(All_desc1, col = "blue" )
+```
+Using the median function, create a pocket_size vector that will contain the values 
+"small" and "big" based on the “Real_volume” descriptor: - small if the pocket size is smaller than the median - big if the pocket size is greater than the median 
+
+```{r }
+Median <- median(All_desc1$Real_volume)
+
+big <- All_desc1[All_desc1$Real_volume > Median, ]
+
+small <- All_desc1[All_desc1$Real_volume < Median, ]
+```
+Plot the distribution of “alldesc” descriptors in small pockets and big pockets. 
+What do you observe? 
+
+
+```{r cars}
+for (col in colnames(big)) {
+  if (is.numeric(big[[col]])) {  # Check if the column is numeric
+    hist(big[[col]], main=paste("Histogram of", col), xlab=col, col="lightblue")
+  }
+}
+
+for (col in colnames(small)) {
+  if (is.numeric(small[[col]])) {  # Check if the column is numeric
+    hist(small[[col]], main=paste("Histogram of", col), xlab=col, col="lightblue")
+  }
+}
+```
+
+Compute the mean and the standard deviation values of each “alldesc” 
+separately for small and big pockets. What do you observe? 
+
+```{r }
+colMeans(big)
+colMeans(small)
+
+apply(big, 2, sd)
+
+apply(small, 2, sd)
+
+```
+Compare the mean values of each descriptor in small pockets and big pockets 
+using tests. How many descriptors have the same mean in the 2 groups? Which 
+are the descriptors that separate better small and big pockets? 
+```{r}
+result <- list()
+for (col in colnames(big)) { 
+  result[[col]] <- t.test(big[[col]], small[[col]]) }
+
+
+
+```
+Compute the correlation between descriptors. 
+ 
+Represent the correlation matrix between all descriptors in a graphic. Which 
+descriptors are the most correlated? What does it mean?  What is the redundancy of 
+your properties?
+
+```{r }
+ correlations <- c()
+
+
+for (col in colnames(big)) {
+  correlations[col] <- cor(big[[col]], small[[col]])
+}
+correlations
+
+
+cormatrix <- cor(All_desc1)
+
+heatmap(cormatrix)
+
+
+```
+Plot (scatter-plot) the volume of each pocket (descriptor Real_volume) in 
+function of its number of atoms (descriptor C_atom). Are these two descriptors 
+significantly correlated?
+Compute the linear regression to predict the pocket volume knowing its number of 
+atoms (and one other descriptor). Predict the volume of the pockets containing 50, 
+200, 159 and 450 atoms. Add on the scatterplot the regression line. 
+
+```{r }
+plot(All_desc1$C_ATOM,All_desc1$Real_volume)
+
+cor.test(All_desc1$C_ATOM,All_desc1$Real_volume)
+
+model <- lm(Real_volume ~ C_ATOM, data = All_desc1)
+abline(model)
+
+prediction <- function(x){
+  y <- coef(model)[2]*x + coef(model)[1]
+  return(y)
+}
+print(prediction(50))
+print(prediction(200))
+print(prediction(159))
+print(prediction(450))
+
+```
+Analyze your model in terms of residues, performances. 
+
+```{r }
+
+residuals <- residuals(model)
+fitted_values <- fitted(model)
+
+library(ggplot2)
+
+residuals_df <- data.frame(Fitted = fitted_values, Residuals = residuals)
+
+
+ggplot(residuals_df, aes(x = Fitted, y = Residuals)) +
+  geom_point(color = "blue") +
+  geom_hline(yintercept = 0, color = "red", linetype = "dashed") +
+  theme_minimal() +
+  labs(title = "Residuals vs Fitted Values",
+       x = "Fitted Values",
+       y = "Residuals")
+
+
+
+summary(model)$r.squared
+summary(model)$adj.r.squared
+mse <- mean(residuals(model)^2)
+rmse <- sqrt(mse)
+mae <- mean(abs(residuals(model)))
+
+
+```
+1.4
+ Preparation of training and test sets
+ To estimate the stability of performance of different method, you need to create:--
+ a training set to train the model, called Train-Pocket
+ a test set to test and validate the computed model, called Test-Pocket
+ To create the training set
+ set 
+Test-Pocket
+ Train-Pocket
+ , choose randomly 2/3 of pockets. The validation 
+will be composed
+ of the remaining 1/3 of pockets. The repartition of 
+druggable and less druggable pockets in these two sets must be close to their repartition 
+in the initial data set.
+
+```{r }
+df <- All_desc1
+set.seed(123) 
+train_indices <- sample(seq_len(nrow(df)), size = 2/3 * nrow(df))
+train_data <- df[train_indices, ]
+test_data <- df[-train_indices, ]
+
+
+```
+
+
+5.1 Linear regression 
+ 
+It is a prediction of the score of druggability. You will build a druggability models using 
+the machine-learning approach: linear regression.  
+ 
+ 
+ 
+ 
+1. Justify the linear model to compute a druggability score prediction model. 
+ 
+2. Compute the linear model on the training set. 
+ 
+3. Compute the performance of the model on train and test set 
+ 
+4. Select the best model 
+ 
+5. Compute the performance of the best model on train and test set 
+ 
+6. Compare the performances 
+
+```{r }
+current_model <- lm(score ~ 1, data = train_data)  # Intercept only
+full_model <- lm(score ~ ., data = train_data)     # All predictors
+
+#forward selection
+step_model <- step(current_model, scope = list(lower = current_model, upper = full_model), 
+                   direction = "forward", trace = 1)
+
+
+summary(step_model)
+
+
+# Predictions on training and test sets
+train_predictions <- predict(step_model, train_data)
+test_predictions <- predict(step_model, test_data)
+
+# Compute R² for training and test sets
+train_r2 <- 1 - sum((train_data$score - train_predictions)^2) / sum((train_data$score - mean(train_data$score))^2)
+test_r2 <- 1 - sum((test_data$score - test_predictions)^2) / sum((test_data$score - mean(test_data$score))^2)
+
+# Print R² values
+cat("Training R²:", train_r2, "\n")
+cat("Testing R²:", test_r2, "\n")
+
+
+plot(step_model, which = 1)
+
+# QQ plot of residuals
+plot(step_model, which = 2)
+
+# Predicted vs Actual plot
+predicted_values <- predict(step_model, train_data)
+actual_values <- train_data$score
+
+plot(actual_values, predicted_values, 
+     main = "Predicted vs Actual Values", 
+     xlab = "Actual Values", 
+     ylab = "Predicted Values", 
+     pch = 19)
+abline(0, 1, col = "red")  # Add a line y=x for reference
+
+summary(step_model)
+
+
+```
+
+Removing real volume for a new model
+
+```{r }
+df <- All_desc1[, -which(names(df) == "Real_volume")]
+set.seed(123) 
+train_indices <- sample(seq_len(nrow(df)), size = 2/3 * nrow(df))
+train_data <- df[train_indices, ]
+test_data <- df[-train_indices, ]
+
+# Initialize an empty model
+current_model <- lm(score ~ 1, data = train_data)  # Intercept only
+full_model <- lm(score ~ ., data = train_data)     # All predictors
+
+# Perform forward selection
+step_model <- step(current_model, scope = list(lower = current_model, upper = full_model), 
+                   direction = "forward", trace = 1)
+
+# View the selected model
+summary(step_model)
+
+
+# Predictions on training and test sets
+train_predictions <- predict(step_model, train_data)
+test_predictions <- predict(step_model, test_data)
+
+# Compute R² for training and test sets
+train_r2 <- 1 - sum((train_data$score - train_predictions)^2) / sum((train_data$score - mean(train_data$score))^2)
+test_r2 <- 1 - sum((test_data$score - test_predictions)^2) / sum((test_data$score - mean(test_data$score))^2)
+
+# Print R² values
+cat("Training R²:", train_r2, "\n")
+cat("Testing R²:", test_r2, "\n")
+
+
+plot(step_model, which = 1)
+
+# QQ plot of residuals
+plot(step_model, which = 2)
+
+# Predicted vs Actual plot
+predicted_values <- predict(step_model, train_data)
+actual_values <- train_data$score
+
+plot(actual_values, predicted_values, 
+     main = "Predicted vs Actual Values", 
+     xlab = "Actual Values", 
+     ylab = "Predicted Values", 
+     pch = 19)
+abline(0, 1, col = "red")  # Add a line y=x for reference
+
+summary(step_model)
+
+
+
+```
+
+
+
